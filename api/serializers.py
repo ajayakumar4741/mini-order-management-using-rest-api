@@ -22,9 +22,21 @@ class OrderItemInputSerializer(serializers.Serializer):
     product_id = serializers.IntegerField()
     quantity = serializers.IntegerField()
 
+class OrderItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='ordered_product.name')
+    product_price = serializers.DecimalField(
+        source='ordered_product.price',
+        max_digits=10,
+        decimal_places=2
+    )
+
+    class Meta:
+        model = OrderItem
+        fields = ['ordered_product', 'quantity']
 
 class OrderSerializer(serializers.ModelSerializer):
-    items = OrderItemInputSerializer(many=True)
+    items = OrderItemSerializer(many=True)
+    order_items = OrderItemInputSerializer(many=True, write_only=True)  # for POST
 
     class Meta:
         model = Order
@@ -43,7 +55,7 @@ class OrderSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         # user = self.context['request'].user
-        items_data = validated_data.pop('items')
+        items_data = validated_data.pop('order_items')
 
         order = Order.objects.create( total_price=0)
         total_price = 0
