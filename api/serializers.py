@@ -2,7 +2,36 @@ from rest_framework import serializers
 from django.db import transaction
 from .models import Product, Order, OrderItem
 
+from django.contrib.auth.models import User
+from rest_framework import serializers
 
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+
+class CustomLoginSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+
+        data['username'] = self.user.username
+        data['user_id'] = self.user.id
+
+        return data
+    
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'password']
+
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email'),
+            password=validated_data['password']
+        )
+        return user
+    
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
@@ -22,25 +51,25 @@ class OrderItemInputSerializer(serializers.Serializer):
     product_id = serializers.IntegerField()
     quantity = serializers.IntegerField()
 
-class OrderItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.CharField(source='ordered_product.name')
-    product_price = serializers.DecimalField(
-        source='ordered_product.price',
-        max_digits=10,
-        decimal_places=2
-    )
+# class OrderItemSerializer(serializers.ModelSerializer):
+#     product_name = serializers.CharField(source='product.name')
+#     product_price = serializers.DecimalField(
+#         source='product.price',
+#         max_digits=10,
+#         decimal_places=2
+#     )
 
-    class Meta:
-        model = OrderItem
-        fields = ['ordered_product', 'quantity']
+#     class Meta:
+#         model = OrderItem
+#         fields = ['order', 'product_name', 'product_price', 'quantity']
 
 class OrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many=True)
+    # items = OrderItemSerializer(many=True)
     order_items = OrderItemInputSerializer(many=True, write_only=True)  # for POST
 
     class Meta:
         model = Order
-        fields = ['id', 'items', 'total_price', 'created_at']
+        fields = ['id', 'order_items', 'total_price', 'created_at']
         read_only_fields = ['total_price', 'created_at']
 
     def validate_items(self, items):
@@ -76,7 +105,7 @@ class OrderSerializer(serializers.ModelSerializer):
             # create order item
             OrderItem.objects.create(
                 order=order,
-                ordered_product=product,
+                product=product,
                 quantity=item['quantity']
             )
 
